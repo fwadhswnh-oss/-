@@ -1,0 +1,255 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidRoomCode(code) {
+      return code is string && code.size() == 4 && code.matches('^[A-Z0-9]{4}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isRoomHost(roomCode) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/rooms/$(roomCode))
+        && get(/databases/$(database)/documents/rooms/$(roomCode)).data.hostId == request.auth.uid;
+    }
+
+    function isRoomPlayer(roomCode) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/rooms/$(roomCode)/players/$(request.auth.uid));
+    }
+
+    // --- Validation Blueprints ---
+    function isValidRoom(data, roomCode) {
+      return data.keys().hasAll([
+          'code', 'hostId', 'status', 'dialect', 'mode',
+          'familyMode', 'roundNumber', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'code', 'hostId', 'status', 'gameId', 'phaseId',
+          'phaseIndex', 'phaseEndsAt', 'roundNumber', 'dialect',
+          'mode', 'familyMode', 'hostComment', 'publicState',
+          'roundResults', 'roundMemory', 'memberIds', 'createdAt', 'updatedAt'
+        ])
+        && data.code == roomCode
+        && isValidRoomCode(data.code)
+        && isValidId(data.hostId)
+        && data.status in ['lobby', 'rules', 'playing', 'results', 'next']
+        && data.dialect in ['khaliji', 'shami', 'egyptian', 'msa']
+        && data.mode in ['friends', 'family', 'teams']
+        && data.familyMode is bool
+        && data.roundNumber is int && data.roundNumber >= 0 && data.roundNumber <= 100
+        && (!('gameId' in data) || (data.gameId is string && data.gameId.size() <= 64))
+        && (!('phaseId' in data) || (data.phaseId is string && data.phaseId.size() <= 64))
+        && (!('phaseIndex' in data) || (data.phaseIndex is int && data.phaseIndex >= 0 && data.phaseIndex <= 20))
+        && (!('phaseEndsAt' in data) || (data.phaseEndsAt is int && data.phaseEndsAt >= 0))
+        && (!('hostComment' in data) || (data.hostComment is string && data.hostComment.size() <= 600))
+        && (!('publicState' in data) || data.publicState is map)
+        && (!('roundResults' in data) || data.roundResults is map)
+        && (!('roundMemory' in data) || (data.roundMemory is list && data.roundMemory.size() <= 12))
+        && (!('memberIds' in data) || (data.memberIds is list && data.memberIds.size() <= 10))
+        && data.createdAt is string && data.createdAt.size() <= 64
+        && data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    function isValidPlayer(data, playerId) {
+      return data.keys().hasAll([
+          'uid', 'name', 'avatar', 'score', 'isHost',
+          'connected', 'roomCode', 'joinedAt', 'lastSeenAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'name', 'avatar', 'score', 'isHost',
+          'connected', 'title', 'roomCode', 'joinedAt', 'lastSeenAt'
+        ])
+        && data.uid == playerId
+        && isValidId(data.uid)
+        && isValidRoomCode(data.roomCode)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 32
+        && data.avatar is string && data.avatar.size() >= 1 && data.avatar.size() <= 16
+        && data.score is int && data.score >= 0 && data.score <= 1000000
+        && data.isHost is bool
+        && data.connected is bool
+        && (!('title' in data) || (data.title is string && data.title.size() <= 48))
+        && data.joinedAt is string && data.joinedAt.size() <= 64
+        && data.lastSeenAt is string && data.lastSeenAt.size() <= 64;
+    }
+
+    function isValidSecret(data, playerId) {
+      return data.keys().hasAll(['playerId', 'roundNumber', 'role', 'secretText', 'updatedAt'])
+        && data.keys().hasOnly(['playerId', 'roundNumber', 'role', 'secretText', 'forbiddenWord', 'extra', 'updatedAt'])
+        && data.playerId == playerId
+        && isValidId(data.playerId)
+        && data.roundNumber is int && data.roundNumber >= 0 && data.roundNumber <= 100
+        && data.role is string && data.role.size() >= 1 && data.role.size() <= 64
+        && data.secretText is string && data.secretText.size() >= 1 && data.secretText.size() <= 400
+        && (!('forbiddenWord' in data) || (data.forbiddenWord is string && data.forbiddenWord.size() <= 64))
+        && (!('extra' in data) || data.extra is map)
+        && data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    function isValidAction(data, actionId) {
+      return data.keys().hasAll(['actionId', 'playerId', 'hostId', 'roundNumber', 'phaseId', 'type', 'payload', 'createdAt'])
+        && data.keys().hasOnly(['actionId', 'playerId', 'hostId', 'roundNumber', 'phaseId', 'type', 'payload', 'createdAt'])
+        && data.actionId == actionId
+        && isValidId(data.actionId)
+        && isValidId(data.playerId)
+        && isValidId(data.hostId)
+        && data.roundNumber is int && data.roundNumber >= 0 && data.roundNumber <= 100
+        && data.phaseId is string && data.phaseId.size() >= 1 && data.phaseId.size() <= 64
+        && data.type is string && data.type.size() >= 1 && data.type.size() <= 64
+        && data.payload is map
+        && data.createdAt is string && data.createdAt.size() <= 64;
+    }
+
+    function isValidMoment(data, momentId) {
+      return data.keys().hasAll(['momentId', 'authorId', 'roomCode', 'gameId', 'text', 'createdAt'])
+        && data.keys().hasOnly(['momentId', 'authorId', 'roomCode', 'gameId', 'text', 'createdAt'])
+        && data.momentId == momentId
+        && isValidId(data.momentId)
+        && isValidId(data.authorId)
+        && isValidRoomCode(data.roomCode)
+        && data.gameId is string && data.gameId.size() >= 1 && data.gameId.size() <= 64
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 500
+        && data.createdAt is string && data.createdAt.size() <= 64;
+    }
+
+    // --- Collection Rules ---
+    match /rooms/{roomCode} {
+      // Players must know the 4-letter roomCode to fetch a room; scraping all rooms via list is denied.
+      allow get: if isSignedIn() && isValidRoomCode(roomCode);
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && isValidRoomCode(roomCode)
+        && isValidRoom(incoming(), roomCode)
+        && incoming().hostId == request.auth.uid
+        && incoming().status == 'lobby'
+        && incoming().roundNumber == 0;
+
+      allow update: if isSignedIn()
+        && isValidRoomCode(roomCode)
+        && isValidRoom(incoming(), roomCode)
+        && incoming().code == existing().code
+        && incoming().createdAt == existing().createdAt
+        && (
+          // Action 1: Host drives game state machine, timers, dialect/mode, and results
+          (existing().hostId == request.auth.uid)
+          ||
+          // Action 2: Player registers themselves in bounded memberIds list when joining
+          (isRoomPlayer(roomCode)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['memberIds', 'updatedAt'])
+            && incoming().hostId == existing().hostId
+            && request.auth.uid in incoming().memberIds)
+        );
+
+      allow delete: if isSignedIn() && isValidRoomCode(roomCode) && existing().hostId == request.auth.uid;
+
+      match /players/{playerId} {
+        allow get: if isSignedIn() && isValidRoomCode(roomCode) && isValidId(playerId) && isRoomPlayer(roomCode);
+        allow list: if isSignedIn() && isValidRoomCode(roomCode) && resource.data.roomCode == roomCode;
+
+        allow create: if isSignedIn()
+          && isValidRoomCode(roomCode)
+          && isValidId(playerId)
+          && playerId == request.auth.uid
+          && isValidPlayer(incoming(), playerId)
+          && incoming().roomCode == roomCode
+          && incoming().score == 0
+          && exists(/databases/$(database)/documents/rooms/$(roomCode))
+          && incoming().isHost == (get(/databases/$(database)/documents/rooms/$(roomCode)).data.hostId == request.auth.uid);
+
+        allow update: if isSignedIn()
+          && isValidRoomCode(roomCode)
+          && isValidId(playerId)
+          && isValidPlayer(incoming(), playerId)
+          && incoming().uid == existing().uid
+          && incoming().roomCode == existing().roomCode
+          && incoming().joinedAt == existing().joinedAt
+          && (
+            // Action 1: Player updates own presence, name, or avatar (cannot tamper with score or isHost)
+            (playerId == request.auth.uid
+              && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'avatar', 'connected', 'lastSeenAt'])
+              && incoming().score == existing().score
+              && incoming().isHost == existing().isHost)
+            ||
+            // Action 2: Host updates player scores, titles, or host transfer
+            (isRoomHost(roomCode)
+              && incoming().diff(existing()).affectedKeys().hasOnly(['score', 'title', 'isHost', 'connected', 'lastSeenAt']))
+          );
+
+        allow delete: if isSignedIn()
+          && isValidRoomCode(roomCode)
+          && isValidId(playerId)
+          && (playerId == request.auth.uid || isRoomHost(roomCode));
+      }
+
+      match /secrets/{playerId} {
+        // Strict Secret Isolation: only the owner player can read their own secret; list is forbidden.
+        allow get: if isSignedIn() && isValidRoomCode(roomCode) && isValidId(playerId) && playerId == request.auth.uid;
+        allow list: if false;
+
+        allow create, update: if isSignedIn()
+          && isValidRoomCode(roomCode)
+          && isValidId(playerId)
+          && isValidSecret(incoming(), playerId)
+          && isRoomHost(roomCode);
+
+        allow delete: if isSignedIn() && isValidRoomCode(roomCode) && isValidId(playerId) && isRoomHost(roomCode);
+      }
+
+      match /actions/{actionId} {
+        allow get: if isSignedIn() && isValidRoomCode(roomCode) && isValidId(actionId)
+          && (resource.data.playerId == request.auth.uid || isRoomHost(roomCode));
+        allow list: if isSignedIn() && isValidRoomCode(roomCode)
+          && (resource.data.playerId == request.auth.uid || resource.data.hostId == request.auth.uid);
+
+        allow create: if isSignedIn()
+          && isValidRoomCode(roomCode)
+          && isValidId(actionId)
+          && isValidAction(incoming(), actionId)
+          && incoming().playerId == request.auth.uid
+          && isRoomPlayer(roomCode)
+          && incoming().hostId == get(/databases/$(database)/documents/rooms/$(roomCode)).data.hostId;
+
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidRoomCode(roomCode) && isValidId(actionId) && isRoomHost(roomCode);
+      }
+
+      match /moments/{momentId} {
+        allow get: if isSignedIn() && isValidRoomCode(roomCode) && isValidId(momentId) && isRoomPlayer(roomCode);
+        allow list: if isSignedIn() && isValidRoomCode(roomCode) && resource.data.roomCode == roomCode;
+
+        allow create: if isSignedIn()
+          && isValidRoomCode(roomCode)
+          && isValidId(momentId)
+          && isValidMoment(incoming(), momentId)
+          && incoming().authorId == request.auth.uid
+          && incoming().roomCode == roomCode
+          && isRoomPlayer(roomCode);
+
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidRoomCode(roomCode) && isValidId(momentId) && isRoomHost(roomCode);
+      }
+    }
+  }
+}

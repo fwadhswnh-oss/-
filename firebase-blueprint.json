@@ -1,0 +1,266 @@
+{
+  "entities": {
+    "Room": {
+      "title": "Room",
+      "description": "Game room document identified by a 4-letter uppercase code",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 4,
+          "pattern": "^[A-Z0-9]{4}$"
+        },
+        "hostId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["lobby", "rules", "playing", "results", "next"]
+        },
+        "gameId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "phaseId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "phaseIndex": {
+          "type": "integer"
+        },
+        "phaseEndsAt": {
+          "type": "integer"
+        },
+        "roundNumber": {
+          "type": "integer"
+        },
+        "dialect": {
+          "type": "string",
+          "enum": ["khaliji", "shami", "egyptian", "msa"]
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["friends", "family", "teams"]
+        },
+        "familyMode": {
+          "type": "boolean"
+        },
+        "hostComment": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "publicState": {
+          "type": "object",
+          "description": "Public game state visible to all players in the room"
+        },
+        "roundResults": {
+          "type": "object",
+          "description": "Scores delta and highlights for the finished round"
+        },
+        "roundMemory": {
+          "type": "array",
+          "description": "Short bounded round memory items (max 12)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "code",
+        "hostId",
+        "status",
+        "dialect",
+        "mode",
+        "familyMode",
+        "roundNumber",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Player": {
+      "title": "Player",
+      "description": "Player inside a game room",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "avatar": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "score": {
+          "type": "integer"
+        },
+        "isHost": {
+          "type": "boolean"
+        },
+        "connected": {
+          "type": "boolean"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastSeenAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "name", "avatar", "score", "isHost", "connected", "joinedAt", "lastSeenAt"]
+    },
+    "PlayerSecret": {
+      "title": "PlayerSecret",
+      "description": "Private secret role or word readable ONLY by its owner player",
+      "type": "object",
+      "properties": {
+        "playerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roundNumber": {
+          "type": "integer"
+        },
+        "role": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "secretText": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "forbiddenWord": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "extra": {
+          "type": "object"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["playerId", "roundNumber", "role", "secretText", "updatedAt"]
+    },
+    "PlayerAction": {
+      "title": "PlayerAction",
+      "description": "Action submitted by a player during a game phase",
+      "type": "object",
+      "properties": {
+        "actionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roundNumber": {
+          "type": "integer"
+        },
+        "phaseId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "type": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "payload": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["actionId", "playerId", "roundNumber", "phaseId", "type", "payload", "createdAt"]
+    },
+    "MomentHighlight": {
+      "title": "MomentHighlight",
+      "description": "Memorable funny moment captured during gameplay for shareable summary",
+      "type": "object",
+      "properties": {
+        "momentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "gameId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["momentId", "authorId", "gameId", "text", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/rooms/{roomCode}": {
+      "schema": { "$ref": "#/entities/Room" },
+      "description": "Active multiplayer game room state and public view"
+    },
+    "/rooms/{roomCode}/players/{playerId}": {
+      "schema": { "$ref": "#/entities/Player" },
+      "description": "Players participating in a specific room"
+    },
+    "/rooms/{roomCode}/secrets/{playerId}": {
+      "schema": { "$ref": "#/entities/PlayerSecret" },
+      "description": "Private secret view per player, readable only by that player"
+    },
+    "/rooms/{roomCode}/actions/{actionId}": {
+      "schema": { "$ref": "#/entities/PlayerAction" },
+      "description": "Player actions dispatched during active game phases"
+    },
+    "/rooms/{roomCode}/moments/{momentId}": {
+      "schema": { "$ref": "#/entities/MomentHighlight" },
+      "description": "Shareable funny moments recorded during rounds"
+    }
+  }
+}

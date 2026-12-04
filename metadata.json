@@ -1,0 +1,6 @@
+{
+  "name": "غرفة — منصة ألعاب جماعية بالذكاء الاصطناعي",
+  "description": "منصة ألعاب جماعية عربية للأصدقاء بكود من 4 حروف يديرها مقدّم برنامج بالذكاء الاصطناعي مع مزامنة لحظية وتفاعل صوتي.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
